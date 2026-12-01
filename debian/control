@@ -7,6 +7,10 @@ Build-Depends: debhelper (>=9),
                cmake,
                qt6-base-dev,
                qt6-base-private-dev,
+               qt6-wayland-dev,
+               qt6-wayland-private-dev,
+               libwayland-dev,
+               treeland-protocols,
                libdtk6widget-dev
 Standards-Version: 3.9.8
 Homepage: http://www.deepin.org

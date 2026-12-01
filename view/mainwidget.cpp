@@ -4,12 +4,14 @@
 
 #include "mainwidget.h"
 #include "shortcutview.h"
+#include "ddeshellwindow.h"
 
 #include <DPlatformWindowHandle>
 #include <DApplication>
 #include <DGuiApplicationHelper>
 #include <DFontSizeManager>
 
+#include <QGuiApplication>
 #include <QProcessEnvironment>
 #include <QTimer>
 #include <QPainter>
@@ -97,11 +99,25 @@ void MainWidget::mousePressEvent(QMouseEvent *e)
 
 void MainWidget::keyReleaseEvent(QKeyEvent *e)
 {
-    if (e->key() == Qt::Key_Control || e->key() == Qt::Key_Shift) {
-        releaseKeyboard();
-        DBlurEffectWidget::keyReleaseEvent(e);
-        hide();
+    const int key = e->key();
+    if (key == Qt::Key_Control || key == Qt::Key_Shift) {
+        // An input method (e.g. fcitx5 through zwp_virtual_keyboard_v1) may
+        // replay releases for keys that are still physically held when its
+        // input context is deactivated by this window taking the keyboard
+        // focus. Defer the check by one event loop cycle so the modifier
+        // update following the key event is applied, then hide only if the
+        // modifier is really gone.
+        QTimer::singleShot(0, this, [this, key]() {
+            const Qt::KeyboardModifier modifier =
+                key == Qt::Key_Control ? Qt::ControlModifier : Qt::ShiftModifier;
+            if (QGuiApplication::queryKeyboardModifiers().testFlag(modifier))
+                return;
+
+            releaseKeyboard();
+            hide();
+        });
     }
+    DBlurEffectWidget::keyReleaseEvent(e);
 }
 
 void MainWidget::focusInEvent(QFocusEvent *e)
@@ -121,6 +137,11 @@ void MainWidget::keyPressEvent(QKeyEvent *e)
 void MainWidget::showEvent(QShowEvent *e)
 {
     DBlurEffectWidget::showEvent(e);
+
+    // The viewer is a transient panel; the dock taskbar should not list it.
+    // On Treeland the skip-dock-preview bit of the dde shell protocol removes
+    // it from the compositor's toplevel lists; elsewhere the call is a no-op.
+    ddeshell::setSkipDockPreview(windowHandle(), true);
 
     setFocus(Qt::MouseFocusReason);
     grabKeyboard();
